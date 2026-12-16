@@ -347,20 +347,3 @@ used or referenced the following resources:
 Users are responsible for obtaining the appropriate approvals, respecting the
 source terms, and harmonizing sample identifiers and genome builds before
 running the workflows.
-
-## Data and reproducibility boundaries
-
-Controlled human genotype data, sample-level molecular matrices, model
-checkpoints, external genetic-weight databases, and generated predictions must
-not be committed.
-
-The audited workspace contains a historical 1,473-protein AD prediction matrix
-and its downstream consumers, but not the upstream pQTL/protein-weight scoring
-program or weight files. The repository therefore provides the reproducible
-alignment, QC, transformation, and comparison boundary for PP without
-inventing an unsupported upstream process. A complete external reproduction
-must record the scoring tool version, weight source, genome build, allele
-harmonization, and failed-model allow-list.
-
-Human PE likewise depends on externally obtained MetaXcan/PrediXcan model
-databases and compatible genome-build resources.
