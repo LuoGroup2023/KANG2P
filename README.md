@@ -45,7 +45,7 @@ workflows/
 └── 07_human_gradient_analysis/     human G and G+PE attribution analyses
 
 docs/                               data contracts, provenance and reproducibility
-demo_data/                          small synthetic reviewer dataset
+demo_data/                          small toy dataset
 requirements/                       Python and external dependency notes
 ```
 
