@@ -20,13 +20,6 @@ biologically interpretable gene and protein features. Genetic anchoring does
 not by itself establish causality; it defines the provenance of the molecular
 features and reduces ambiguity about how they were derived.
 
-## Phenotype prediction
-
-[Workflow 06](workflows/06_Train_phenotype_prediction_model/README.md)
-uses independent modality encoders, feature-wise softmax fusion and a two-layer
-FourierKAN head. [Run the GPU demo](#gpu-demo) with the bundled synthetic data.
-Workflow 07 covers separate human attribution models.
-
 ## KANG2P workflow
 
 ![KANG2P workflow](KANG2P_workflow_v4.png)
@@ -65,7 +58,7 @@ requirements/                       Python and external dependency notes
 | [03. Predicted proteome](workflows/03_predicted_proteome/README.md) | per-sample protein predictions, optional model allow-list | aligned and QC-filtered PP matrix, transform metadata | Prepare a genetically predicted protein state for downstream comparison |
 | [04. Crop predicted expression](workflows/04_crop_predicted_expression/README.md) | crop PLINK files, GFF3, observed expression, target FAM | predicted crop PE, gene-level R2/MSE/SCC | Learn cis-genetic expression models and transfer them to target crop samples |
 | [05. Comparison experiments](workflows/05_comparison_experiments/README.md) | aligned G/PE/PP, labels or traits, predefined folds | fold predictions, selected parameters, metrics | Compare DiseaseCapsule and conventional baselines under matched evaluation |
-| [06. Softmax fusion](workflows/06_Train_phenotype_prediction_model/README.md) | G, PE and/or PP, labels, outer folds | inner trials, selected settings and outer predictions | Evaluate a separate encoder per modality and a weighted sum of projections |
+| [06. Train model](workflows/06_Train_phenotype_prediction_model/README.md) | G, PE and/or PP, labels, outer folds | inner trials, selected settings and outer predictions | Evaluate a separate encoder per modality and a weighted sum of projections |
 | [07. Human gradient analysis](workflows/07_human_gradient_analysis/README.md) | trained human models, G and PE matrices | feature/gene rankings from gradient, IG, LIME and weights | Trace phenotype predictions back to genotype components and genes |
 
 ## What “genetically anchored molecular-state learning” means
