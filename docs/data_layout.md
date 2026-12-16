@@ -48,7 +48,14 @@ genes-by-samples observed-expression table, and a FAM file defining the target
 prediction samples. Rice and maize conventions are selected explicitly with
 chromosome prefix, delimiter, and FAM ID-column options.
 
-## Disease feature inputs
+## Workflow 06 phenotype prediction
+
+Use one `targets.csv` with a fold column and traits, one float32 NumPy matrix
+per active modality and a `manifest.json` with the cohort name, sample count,
+matrix widths and checksums. See the [GPU demo and input format](../workflows/06_Train_phenotype_prediction_model/README.md)
+and [synthetic conversion example](../demo_data/prepare_demo.py).
+
+## Disease feature inputs for comparison models
 
 Feature PKLs must be tuples/lists whose first item is a samples-by-features
 array or DataFrame. The second item may contain binary labels. Tabular inputs
@@ -59,7 +66,7 @@ sample and label order.
 Outer-fold files contain zero-based row indices, one per line. The scripts
 reject out-of-range indices and train/test overlap.
 
-## Plant feature inputs
+## Plant feature inputs for comparison models
 
 Each crop directory contains `X.txt` for genotype, `Exp.txt` or `PE.txt` for
 predicted expression, phenotype tables, and ID-based outer-fold files. The

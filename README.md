@@ -20,6 +20,13 @@ biologically interpretable gene and protein features. Genetic anchoring does
 not by itself establish causality; it defines the provenance of the molecular
 features and reduces ambiguity about how they were derived.
 
+## Phenotype prediction
+
+[Workflow 06](workflows/06_Train_phenotype_prediction_model/README.md)
+uses independent modality encoders, feature-wise softmax fusion and a two-layer
+FourierKAN head. [Run the GPU demo](#gpu-demo) with the bundled synthetic data.
+Workflow 07 covers separate human attribution models.
+
 ## KANG2P workflow
 
 ![KANG2P workflow](KANG2P_workflow_v4.png)
@@ -41,7 +48,7 @@ workflows/
 ├── 05_comparison_experiments/      shared outer-fold baseline comparisons
 │   ├── disease_capsule/            DiseaseCapsule nested CV
 │   └── traditional_ml/             disease classifiers + plant GS baselines
-├── 06_Train_phenotype_prediction_model/  G+PE DualKAN phenotype prediction
+├── 06_Train_phenotype_prediction_model/  softmax fusion and FourierKAN
 └── 07_human_gradient_analysis/     human G and G+PE attribution analyses
 
 docs/                               data contracts, provenance and reproducibility
@@ -58,7 +65,7 @@ requirements/                       Python and external dependency notes
 | [03. Predicted proteome](workflows/03_predicted_proteome/README.md) | per-sample protein predictions, optional model allow-list | aligned and QC-filtered PP matrix, transform metadata | Prepare a genetically predicted protein state for downstream comparison |
 | [04. Crop predicted expression](workflows/04_crop_predicted_expression/README.md) | crop PLINK files, GFF3, observed expression, target FAM | predicted crop PE, gene-level R2/MSE/SCC | Learn cis-genetic expression models and transfer them to target crop samples |
 | [05. Comparison experiments](workflows/05_comparison_experiments/README.md) | aligned G/PE/PP, labels or traits, predefined folds | fold predictions, selected parameters, metrics | Compare DiseaseCapsule and conventional baselines under matched evaluation |
-| [06. Train_phenotype_prediction_model](workflows/06_Train_phenotype_prediction_model/README.md) | crop G, crop PE, quantitative traits | fold predictions/metrics, tuning history, top-k feature counts, checkpoints | Learn nonlinear G+PE representations and modality interactions with DualKAN gated fusion |
+| [06. Softmax fusion](workflows/06_Train_phenotype_prediction_model/README.md) | G, PE and/or PP, labels, outer folds | inner trials, selected settings and outer predictions | Evaluate a separate encoder per modality and a weighted sum of projections |
 | [07. Human gradient analysis](workflows/07_human_gradient_analysis/README.md) | trained human models, G and PE matrices | feature/gene rankings from gradient, IG, LIME and weights | Trace phenotype predictions back to genotype components and genes |
 
 ## What “genetically anchored molecular-state learning” means
@@ -79,12 +86,12 @@ representations make it possible to ask whether phenotype signal is carried
 by direct genotype features, genetically regulated molecular features, or
 their interaction.
 
-### 3. Fusion remains phenotype-predictive
+### 3. Feature-wise softmax fusion
 
-KANG2P supports both simple early concatenation and structured multimodal
-learning. The DualKAN model uses independent G and PE encoders, learnable
-modality gates, interaction features, reconstruction losses, and either a
-spline or Fourier KAN prediction head.
+Each active modality has an independent encoder and projection. A softmax
+across modalities produces weights that sum to one for each latent feature.
+The weighted sum enters a two-layer FourierKAN head. A single modality
+passes its projected embedding directly to this head.
 
 ### 4. Interpretation is attached to the trained prediction model
 
@@ -95,7 +102,9 @@ genes. Raw model-derived rankings are kept separate from prior-aware rankings.
 ## Evaluation design
 
 KANG2P uses predefined outer folds so every model can be evaluated on the same
-held-out individuals. The implementation follows these rules:
+held-out individuals. Workflow 06 evaluates supplied matrices and cannot
+verify upstream feature selection. See the [model selection protocol](workflows/06_Train_phenotype_prediction_model/README.md#model-selection-and-outputs).
+The following rules describe the preprocessing and comparison workflows.
 
 - The outer-test fold is used only for final evaluation.
 - Supervised SNP selection and Gene-PCA are repeated within each outer fold.
@@ -152,54 +161,27 @@ requires the `G2P` package.
 External software, genetic model databases, annotations, model weights, and
 controlled cohort data are not vendored in this repository.
 
-## Demo data
+## GPU demo
 
-A small deterministic dataset is included under
-[`demo_data/plant/Rice18K`](demo_data/plant/Rice18K). It contains 60 synthetic
-samples, 20 genotype features, 10 genetically anchored predicted-expression
-features, one quantitative trait, and five predefined outer folds. The demo
-requires no controlled-access data, external model database, or GPU.
-
-After installing the Python dependencies, run the following command from the
-repository root:
+The [synthetic rice dataset](demo_data/README.md) contains 60 samples,
+20 genotype features, 10 predicted-expression features and five predefined
+folds. Use a CUDA-enabled PyTorch build and a GPU with bfloat16 support.
+From the repository root, run
 
 ```bash
-pip install -r requirements/dualkan.txt
+python -m pip install -r requirements/phenotype.txt
+python demo_data/prepare_demo.py
+CUDA_VISIBLE_DEVICES=0 python workflows/06_Train_phenotype_prediction_model/train.py \
+  --data outputs/softmax_demo/inputs --trait Grain_yield --mods G+PE \
+  --fold 1 --device cuda:0 --smoke --out outputs/softmax_demo/fold_1
 ```
 
-**Estimated installation time:** about 5–15 minutes on a typical Linux
-workstation with a stable broadband connection and prebuilt Python wheels;
-allow 15–30 minutes on a slower connection. PyTorch is the largest dependency
-and usually accounts for most of the download time. An environment with these
-packages already installed or cached is typically ready in under a minute.
-This estimate excludes building packages from source, which can take
-substantially longer.
-
-Then execute the smoke test:
-
-```bash
-python workflows/06_Train_phenotype_prediction_model/dualkan_gated_fusion.py \
-  --data_root demo_data/plant \
-  --datasets Rice18K \
-  --trait Rice18K:Grain_yield \
-  --output_dir outputs/reviewer_demo \
-  --device cpu \
-  --disable_amp \
-  --force_random_search \
-  --head_type fourier \
-  --smoke
-```
-
-The bounded smoke run uses the first outer fold, two inner folds, one
-hyperparameter trial, one final model, and at most two training epochs. Key
-results are written to
-`outputs/reviewer_demo/Rice18K/Grain_yield/dualkan_fold_metrics.csv` and
-`outputs/reviewer_demo/Rice18K/Grain_yield/dualkan_predictions.csv`.
-
-The bundled values are simulated and intended only to verify installation,
-data loading, fold-safe preprocessing, model training, prediction, and output
-generation. They are not suitable for biological interpretation. The files
-and their schema are described in [`demo_data/README.md`](demo_data/README.md).
+The demo checks the first outer fold using three inner splits, one trial,
+at most two epochs and one refit. Look for `"device_type": "cuda"` in
+`outputs/softmax_demo/fold_1/config.json` and scores in `metrics.json`.
+The synthetic scores only verify that the pipeline runs. See the
+[training guide](workflows/06_Train_phenotype_prediction_model/README.md)
+for the full procedure.
 
 ## Quick start
 
@@ -289,19 +271,18 @@ SPLIT_DIR=/secure/AD/cv_splits_5fold \
 bash workflows/03_predicted_proteome/run_pp_nested_cv.sh
 ```
 
-### 6. Train phenotype prediction model
+### 6. Train the phenotype prediction model
+
+Use a [prepared cohort directory](workflows/06_Train_phenotype_prediction_model/README.md#prepare-a-cohort-and-run-a-full-outer-fold)
+with a manifest, modality matrices and targets. To train one full fold, run
 
 ```bash
-DATA_ROOT=/secure/plant \
-TASK_LIST=Rice18K:Grain_yield \
-GPU_LIST=0 \
-HEAD_TYPE=fourier \
-N_TRIALS=12 \
-bash workflows/06_Train_phenotype_prediction_model/run_all_crops.sh
+CUDA_VISIBLE_DEVICES=0 python workflows/06_Train_phenotype_prediction_model/train.py \
+  --data /secure/plant/Rice18K --trait Grain_yield --mods G+PE \
+  --fold 1 --device cuda:0 --out outputs/Rice18K/Grain_yield/G+PE/fold_1
 ```
 
-Remove `TASK_LIST` to run the configured Maize1404, Rice1495, and Rice18K trait
-suite. Set `HEAD_TYPE=spline` to use spline KAN layers.
+Repeat for each outer fold and give each run a distinct output directory.
 
 ### 7. Human model interpretation
 
@@ -315,7 +296,13 @@ python workflows/07_human_gradient_analysis/als_gpe_dualbranch_interpretability.
 
 ## Input contracts
 
-### Human disease matrices
+### Phenotype prediction matrices
+
+Workflow 06 uses one float32 NumPy matrix per active modality, a
+`targets.csv` file with fold assignments and a `manifest.json` file with
+matrix dimensions and checksums. See [workflow 06](workflows/06_Train_phenotype_prediction_model/README.md).
+
+### Human disease comparison matrices
 
 - PKL feature bundles contain a samples-by-features DataFrame/array and may
   contain binary labels as their second item.
@@ -324,7 +311,7 @@ python workflows/07_human_gradient_analysis/als_gpe_dualbranch_interpretability.
 - Repeated `--features` arguments concatenate already aligned modalities.
 - Disease outer-fold files contain zero-based row indices.
 
-### Crop matrices
+### Crop comparison matrices
 
 - Genotype and PE tables are samples by features with sample ID in column 1.
 - Phenotype tables contain sample ID and one quantitative trait.
@@ -343,8 +330,7 @@ Depending on the workflow, KANG2P writes:
 - selected hyperparameters and feature indices;
 - crop gene-expression prediction R2, MSE, SCC, and lambda values;
 - PP imputation/scaling metadata and removed-protein reports;
-- DualKAN checkpoints, tuning histories, fold predictions, metrics, and top-k
-  feature counts;
+- workflow 06 input checksums, inner trials, refit seeds and outer-fold scores;
 - feature-level and gene-level attribution rankings.
 
 Generated data, logs, checkpoints, caches, and result directories are ignored

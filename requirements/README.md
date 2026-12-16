@@ -1,6 +1,7 @@
 # Dependency groups
 
-- `all.txt`: Python dependencies for disease models, DualKAN, plotting, and
+- [phenotype.txt](phenotype.txt) pins the versions tested for the workflow 06 GPU demo. Use a CUDA-enabled PyTorch build.
+- `all.txt`: Python dependencies for disease models, phenotype prediction, plotting, and
   tree baselines.
 - Human predicted expression additionally requires an external MetaXcan or
   PrediXcan checkout and compatible tissue model databases.
